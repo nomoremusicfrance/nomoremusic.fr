@@ -118,13 +118,13 @@ body.is-dragging,body.is-dragging *{cursor:grabbing!important;-webkit-user-selec
 
 label.f{display:grid;gap:4px;min-width:0}
 label.f.chk{display:flex;align-items:center;gap:9px;cursor:pointer;grid-column:1/-1}
-/* case à cocher : le style général des champs masque l'apparence native, on dessine donc la case et sa coche */
-label.f.chk input{width:16px;height:16px;flex:0 0 16px;padding:0;margin:0;border-radius:2px;cursor:pointer;
+/* cases à cocher (partout dans l'admin) : le style général des champs masque l'apparence native, on dessine donc la case et sa coche */
+input[type=checkbox]{width:16px;height:16px;flex:0 0 16px;padding:0;margin:0;border-radius:2px;cursor:pointer;
   border:1px solid var(--hair-strong);background:var(--field) center/11px no-repeat;transition:background-color .2s,border-color .2s}
-label.f.chk input:hover{border-color:var(--amber-soft)}
-label.f.chk input:checked{border-color:var(--amber-soft);background-color:var(--amber-soft);
+input[type=checkbox]:hover{border-color:var(--amber-soft)}
+input[type=checkbox]:checked{border-color:var(--amber-soft);background-color:var(--amber-soft);
   background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2 6.4l2.7 2.7L10 3.1' fill='none' stroke='%230a100f' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
-label.f.chk input:focus-visible{outline:2px solid rgba(201,153,92,.5);outline-offset:2px}
+input[type=checkbox]:focus-visible{outline:2px solid rgba(201,153,92,.5);outline-offset:2px}
 label.f>span{font-size:8.5px;letter-spacing:.24em;text-transform:uppercase;color:var(--mute)}
 input,select,textarea{appearance:none;width:100%;min-width:0;background:var(--field);
   border:1px solid var(--hair);border-radius:2px;color:var(--bone);
