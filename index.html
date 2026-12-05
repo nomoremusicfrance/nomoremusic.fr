@@ -261,10 +261,10 @@ button.arrow-link{appearance:none;background:none;border:0;cursor:pointer;font-f
   background:radial-gradient(118% 92% at 50% -16%, rgba(17,96,112,.30) 0%, rgba(13,58,78,.14) 42%, rgba(7,12,11,0) 72%)}
 .refs-title{font-family:var(--brand);font-stretch:125%;font-weight:300;font-size:clamp(16px,1.45vw,20px);
   letter-spacing:.12em;text-transform:uppercase;margin:0 0 var(--tg)}
-.refs-grid{display:grid;grid-template-columns:repeat(8,1fr);
+.refs-grid{display:grid;grid-template-columns:repeat(var(--rc,8),1fr);
   gap:clamp(14px,1.7vw,24px);align-items:center;justify-items:center}
 .ref{display:block;width:100%;max-width:146px}
-@media (max-width:1100px){ .refs-grid{grid-template-columns:repeat(4,1fr);gap:clamp(16px,2vw,28px)} }
+@media (max-width:1100px){ .refs-grid{grid-template-columns:repeat(var(--rc,4),1fr);gap:clamp(16px,2vw,28px)} }
 .ref:focus-visible{outline-offset:6px}
 
 .ref img{width:100%;height:auto;aspect-ratio:800/386;object-fit:contain;
@@ -1066,7 +1066,19 @@ a[x-apple-data-detectors],a[x-apple-data-detectors]:hover{color:inherit!importan
       return '<a class="ref" href="'+esc(r.url||'#')+'" target="_blank" rel="noopener" aria-label="'+n+'">'
         + '<img src="'+esc(u(r.src))+'" alt="'+n+'" width="800" height="386" loading="lazy"></a>';
     }).join('');
+    fitRefs();
   }
+  /* bandeau des références : nombre de colonnes choisi pour que toutes les lignes soient pleines (jamais de ligne orpheline) */
+  function fitRefs(){
+    var g=document.getElementById('refsGrid'); if(!g) return;
+    var n=(D.refs||[]).length, w=window.innerWidth, lo, hi;
+    if(w<=620){ g.style.removeProperty('--rc'); return; }
+    if(w<=1100){ lo=3; hi=6; } else if(w<1280){ lo=6; hi=8; } else { lo=6; hi=9; }
+    var best=hi, bs=-1, c, r;
+    for(c=hi;c>=lo;c--){ r=n%c; r=r?r/c:1; if(r>bs+1e-9){ bs=r; best=c; } }
+    g.style.setProperty('--rc', Math.max(1,Math.min(best,n||1)));
+  }
+  (function(){ var t; window.addEventListener('resize', function(){ clearTimeout(t); t=setTimeout(fitRefs,80); }); })();
   /* ---- expérience de défilement : chaque bloc entre en scène ---- */
   var still=matchMedia('(prefers-reduced-motion: reduce)').matches;
   var seer = (!still && 'IntersectionObserver' in window)
