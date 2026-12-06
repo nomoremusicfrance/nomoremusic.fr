@@ -50,6 +50,16 @@ async function viaFormsubmit(m) {
   finally { to.done(); }
 }
 
+/* double envoi (double clic, rechargement) : la même demande reçue deux fois en 2 minutes n'est enregistrée qu'une fois */
+const _recent = new Map();
+function seen(key) {
+  const now = Date.now();
+  _recent.forEach(function (t, k) { if (now - t > 120000) _recent.delete(k); });
+  if (_recent.has(key)) return true;
+  _recent.set(key, now);
+  return false;
+}
+
 module.exports = async function (req, res) {
   res.setHeader('Cache-Control', 'no-store');
   if (req.method !== 'POST') return res.status(405).json({ ok: false, error: 'method' });
@@ -63,6 +73,10 @@ module.exports = async function (req, res) {
   };
   if (!m.name || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(m.email)) return res.status(400).json({ ok: false, error: 'invalid' });
 
+  const dupKey = crypto.createHash('sha1').update([m.name, m.email, m.type, m.when, m.where, m.message].join('\u0001')).digest('hex');
+  if (seen(dupKey)) {
+    return res.status(200).json({ ok: true, saved: true, notified: true, duplicate: true });
+  }
   const now = new Date();
   const stamp = now.toISOString().replace(/[-:T]/g, '').slice(0, 14);
   const path = 'messages/' + stamp + '-' + crypto.randomBytes(8).toString('hex') + '.json';
@@ -75,9 +89,9 @@ module.exports = async function (req, res) {
 
   notified = process.env.RESEND_API_KEY ? await viaResend(m) : await viaFormsubmit(m);
   if (saved && !notified) {
-    /* trace dans le fichier : l'admin affiche « e-mail non envoyé » */
+    /* trace dans le fichier : l'admin affiche « e-mail non envoyé » (2e écriture, seulement si l'e-mail a échoué) */
     try { await store.putFile(path, seal.seal(Object.assign({ at: now.toISOString(), notified: false }, m)), 'application/json'); } catch (e) {}
   }
-  if (!saved && !notified) return res.status(502).json({ ok: false, error: 'failed' });
+  if (!saved && !notified) { _recent.delete(dupKey); return res.status(502).json({ ok: false, error: 'failed' }); }
   return res.status(200).json({ ok: true, saved: saved, notified: notified });
 };
