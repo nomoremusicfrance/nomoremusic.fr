@@ -1125,7 +1125,11 @@ a[x-apple-data-detectors],a[x-apple-data-detectors]:hover{color:inherit!importan
 
   function revealRefs(){
     Array.prototype.forEach.call(q('#refsGrid .ref'), function(el){ delete el.dataset.seen; });
-    watch(q('#refsGrid .ref'), 'reveal', 70);
+    watch(q('#refsGrid .ref'), 'reveal', 0);
+    /* apparition progressive : ligne après ligne, et seulement de gauche à droite à l'intérieur d'une ligne (pas de décalage calculé sur le rang global) */
+    var g=document.getElementById('refsGrid'), cols=1;
+    if(g){ cols=Math.max(1,(getComputedStyle(g).gridTemplateColumns||'').split(' ').filter(Boolean).length); }
+    Array.prototype.forEach.call(q('#refsGrid .ref'), function(el,i){ el.style.transitionDelay=((i%cols)*90)+'ms'; });
   }
 
   /* un groupe se révèle d'un coup, ses enfants en cascade */
