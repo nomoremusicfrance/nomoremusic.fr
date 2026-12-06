@@ -32,19 +32,35 @@
     return snap;
   }
 
-  /* ---- écriture (file d'attente : un seul envoi à la fois, regroupé) ---- */
-  var queue = [], busy = false;
+  /* ---- écriture (file d'attente) ----
+     Les modifications faites à quelques instants d'intervalle sont regroupées en UN seul envoi (donc un seul enregistrement dans le
+     stockage) ; deux modifications de la même ligne n'en font qu'une ; chaque envoi porte un identifiant (reqId) pour qu'une même
+     requête reçue deux fois ne soit enregistrée qu'une fois. */
+  var queue = [], busy = false, timer = null, DELAY = 600;
   function pump() {
+    if (busy || !queue.length || timer) return;
+    timer = setTimeout(flush, DELAY);
+  }
+  function flush() {
+    timer = null;
     if (busy || !queue.length) return;
     busy = true;
     var batch = queue.splice(0);
     json('/api/db', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ops: batch.map(function (b) { return b.op; }) }) })
-      .then(function () { dirty = true; batch.forEach(function (b) { b.res(); }); },
-            function (e) { batch.forEach(function (b) { b.rej(e); }); })
+      body: JSON.stringify({ reqId: rid(), ops: batch.map(function (b) { return b.op; }) }) })
+      .then(function () { dirty = true; batch.forEach(function (b) { b.waiters.forEach(function (w) { w.res(); }); }); },
+            function (e) { batch.forEach(function (b) { b.waiters.forEach(function (w) { w.rej(e); }); }); })
       .then(function () { busy = false; pump(); });
   }
-  function enqueue(op) { return new Promise(function (res, rej) { queue.push({ op: op, res: res, rej: rej }); pump(); }); }
+  function enqueue(op) {
+    return new Promise(function (res, rej) {
+      for (var i = 0; i < queue.length; i++) {
+        if (queue[i].op.col === op.col && queue[i].op.id === op.id) { queue[i].op = op; queue[i].waiters.push({ res: res, rej: rej }); return; }
+      }
+      queue.push({ op: op, waiters: [{ res: res, rej: rej }] });
+      pump();
+    });
+  }
 
   function newId() { return 'd' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
 
