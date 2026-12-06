@@ -21,6 +21,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@200;300;400;500&family=Archivo:wdth,wght@125,300;125,400;125,500&display=swap">
+<script>/* le texte du haut attend la vraie police + l'alignement avant de s'animer (évite le petit décalage au premier chargement) ; sécurité : libéré au bout de 2,2 s quoi qu'il arrive */
+document.documentElement.classList.add('hold');setTimeout(function(){document.documentElement.classList.remove('hold')},2200);</script>
 <style>
 :root{
   --sy:clamp(36px,4vw,56px);   /* marge haute/basse de chaque section */
@@ -195,6 +197,7 @@ button.arrow-link{appearance:none;background:none;border:0;cursor:pointer;font-f
 }
 /* web : « Scroll » un peu plus bas */
 @media (min-width:861px){ .hero-inner .scroll-cue{bottom:18px} }
+html.hold .hero h1 span,html.hold .hero-sub,html.hold .hero-foot,html.hold .hero-inner .scroll-cue{animation-play-state:paused}
 @keyframes sweep{0%{transform:translateX(-100%)}55%{transform:translateX(100%)}100%{transform:translateX(100%)}}
 
 /* ---------- pillars ---------- */
@@ -1768,6 +1771,15 @@ a[x-apple-data-detectors],a[x-apple-data-detectors]:hover{color:inherit!importan
       if(!ok){ h1.style.marginLeft=''; [].forEach.call(h1.querySelectorAll('span'), function(s){ s.style.marginLeft=''; }); sub.style.marginLeft=''; lk.style.marginLeft=''; }
     }
     align();
+    /* 1re ouverture : on attend que la vraie police soit chargée, on aligne, puis seulement on lance l'animation du texte */
+    (function(){
+      var done=false;
+      function go(){ if(done) return; done=true; align(); document.documentElement.classList.remove('hold'); }
+      var els=[document.querySelector('.hero h1'), document.querySelector('.hero-sub'), document.querySelector('.hero-foot .arrow-link')].filter(Boolean);
+      if(!document.fonts || !document.fonts.load || !els.length){ go(); return; }
+      Promise.all(els.map(function(e){ var c=getComputedStyle(e); return document.fonts.load(c.fontStyle+' '+c.fontWeight+' '+c.fontSize+' '+c.fontFamily, e.textContent); })).then(go, go);
+      setTimeout(go, 1800);
+    })();
     if(document.fonts && document.fonts.ready) document.fonts.ready.then(align);
     var rz; window.addEventListener('resize', function(){ clearTimeout(rz); rz=setTimeout(align,120); });
     window.addEventListener('load', align);
