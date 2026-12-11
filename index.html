@@ -339,6 +339,12 @@ button.rel{appearance:none;background:none;border:0;padding:0;text-align:center;
 .rel:hover .cplay i,.rel:focus-visible .cplay i{transform:scale(1);
   background:rgba(201,153,92,.92);border-color:var(--amber-soft);color:#0a100f}
 @media (hover:none){ .rel .cplay{opacity:1} .rel .cplay i{transform:scale(1)} }
+/* tactile : pas de flou d'arrière-plan sur chaque pochette, pas de fondu d'image pendant le défilement, chaque pochette sur sa propre couche → défilement fluide, sans image fantôme */
+@media (hover:none){
+  .disc-grid .rel .cplay i{-webkit-backdrop-filter:none;backdrop-filter:none;background:rgba(7,12,11,.34)}
+  .disc-grid .rel .cov{transform:translateZ(0);-webkit-backface-visibility:hidden;backface-visibility:hidden}
+  .disc-grid .rel .cov img{transition:none;opacity:1}
+}
 .rel b{display:block;font-weight:400;font-size:11.5px;line-height:1.4;margin:11px 4px 0;
   letter-spacing:.02em;color:rgba(237,230,218,.82);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rel:hover b{color:var(--bone)}
@@ -1048,17 +1054,22 @@ a[x-apple-data-detectors],a[x-apple-data-detectors]:hover{color:inherit!importan
   /* ---- discographie ---- */
   var play='<span class="cplay" aria-hidden="true"><i><svg viewBox="0 0 10 12" fill="currentColor"><path d="M0 0l10 6-10 6z"/></svg></i></span>';
   function renderDisc(){
-    var html = D.discography.map(function(r,i){
-      var t=esc(r.t);
-      return '<button class="rel" type="button" data-i="'+i+'" aria-label="'+I18N.tr('listen','Écouter {0}',t)+'">'
-        + '<span class="cov"><img src="'+esc(u(r.cov))+'" alt="'+I18N.tr('coverOf','Pochette de {0}',t)+'" width="400" height="400" loading="lazy">'+play
-        + (r.nw ? '<span class="new">New</span>' : '') + '</span>'
-        + '<b>'+t+'</b></button>';
-    }).join('');
+    function build(eager){
+      return D.discography.map(function(r,i){
+        var t=esc(r.t);
+        return '<button class="rel" type="button" data-i="'+i+'" aria-label="'+I18N.tr('listen','Écouter {0}',t)+'">'
+          + '<span class="cov"><img src="'+esc(u(r.cov))+'" alt="'+I18N.tr('coverOf','Pochette de {0}',t)+'" width="400" height="400" '
+          + (eager ? 'loading="eager" decoding="async" fetchpriority="low"' : 'loading="lazy"') + '>'+play
+          + (r.nw ? '<span class="new">New</span>' : '') + '</span>'
+          + '<b>'+t+'</b></button>';
+      }).join('');
+    }
+    /* la bande défilante charge toutes ses pochettes d'avance (légères) : plus de photo qui arrive en retard ou qui clignote pendant le défilement au doigt */
+    var html = build(true), htmlLib = build(false);
     var dg=document.getElementById('discGrid'), lg=document.getElementById('discLibGrid');
     if(dg.dataset.html===html) return;
     dg.dataset.html=html; dg.innerHTML = html;
-    if(lg) lg.innerHTML = html;
+    if(lg) lg.innerHTML = htmlLib;
   }
   REFRESH.push(renderDisc); renderDisc();
 
