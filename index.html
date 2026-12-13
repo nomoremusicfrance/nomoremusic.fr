@@ -518,19 +518,20 @@ button.rel{appearance:none;background:none;border:0;padding:0;text-align:center;
 .unr{display:grid;gap:0}
 .unr-item{border-top:1px solid var(--hair);padding:18px 0 20px}
 .unr-item:first-child{border-top:0;padding-top:0}
-.unr-item[data-on="true"] .play{border-color:rgba(201,153,92,.55);color:var(--amber-soft)}
+.unr-item .play[aria-pressed="true"]{border-color:rgba(201,153,92,.55);color:var(--amber-soft)}   /* doré seulement quand l'extrait joue (plus doré au repos sur le morceau présélectionné) */
 .deck{display:flex;align-items:center;gap:12px;margin-top:13px}
 .play{flex:0 0 34px;width:34px;height:34px;border:1px solid var(--hair-strong);border-radius:50%;
   background:none;color:var(--bone);display:grid;place-items:center;cursor:pointer;
   transition:color .35s,border-color .35s,background .35s}
-.play:hover{color:var(--amber-soft);border-color:rgba(201,153,92,.55);background:rgba(201,153,92,.08)}
+@media (hover:hover){ .play:hover{color:var(--amber-soft);border-color:rgba(201,153,92,.55);background:rgba(201,153,92,.08)} }   /* le survol doré ne « colle » plus sur mobile après un appui */
 .play svg{width:10px;height:10px;fill:currentColor}
 .play .ico-pause{display:none}
 .play[aria-pressed="true"] .ico-play{display:none}
 .play[aria-pressed="true"] .ico-pause{display:block}
-.wave{flex:1 1 40px;min-width:0;width:100%;height:36px;display:block;cursor:pointer;touch-action:none;
+.wave{flex:1 1 40px;min-width:0;width:100%;height:36px;display:block;cursor:pointer;touch-action:pan-y;-webkit-user-select:none;user-select:none;
   outline:none;-webkit-tap-highlight-color:transparent}
 .wave:focus,.wave:focus-visible,.unr .play:focus{outline:none}
+.unr .wave{touch-action:pan-y}   /* le glisser horizontal est pour la lecture ; le défilement vertical de la page reste libre (plus forte que la règle [role="slider"] plus bas) */
 .unr .play{-webkit-tap-highlight-color:transparent}
 .wave rect{transition:fill .12s linear}
 .time{flex:0 0 auto;min-width:66px;text-align:right;font-size:10px;letter-spacing:.06em;
@@ -2019,7 +2020,26 @@ a[x-apple-data-detectors],a[x-apple-data-detectors]:hover{color:inherit!importan
         var row={el:el, wave:wave, btn:el.querySelector('.play'), time:el.querySelector('.time'),
                  bars:drawWave(wave, T()[i].w||[])};
         row.btn.addEventListener('click', function(){ select(i,true); });
-        wave.addEventListener('click', function(e){ seek(row,i,e); });
+        /* un appui place la lecture à cet endroit ; en glissant (doigt ou souris) on avance / recule en direct dans le morceau */
+        (function(){
+          var drag=false;
+          function frac(e){ var b=wave.getBoundingClientRect(); return Math.min(.995, Math.max(0, (e.clientX-b.left)/b.width)); }
+          wave.addEventListener('pointerdown', function(e){
+            if(e.pointerType==='mouse' && e.button!==0) return;
+            drag=true;
+            try{ wave.setPointerCapture(e.pointerId); }catch(_){}
+            seek(row,i,e);
+          });
+          wave.addEventListener('pointermove', function(e){
+            if(!drag || i!==cur || !au.src) return;
+            var d=durOf(i); try{ au.currentTime=Math.min(d-0.05, frac(e)*d); }catch(_){}
+            paint();
+          });
+          function stop(e){ if(!drag) return; drag=false; try{ wave.releasePointerCapture(e.pointerId); }catch(_){} paint(); }
+          wave.addEventListener('pointerup', stop);
+          wave.addEventListener('pointercancel', stop);
+          wave.addEventListener('lostpointercapture', function(){ drag=false; });
+        })();
         wave.addEventListener('keydown', function(e){
           if(e.key==='ArrowRight'||e.key==='ArrowLeft'){
             e.preventDefault();
