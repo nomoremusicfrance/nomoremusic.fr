@@ -335,9 +335,17 @@ button.rel{appearance:none;background:none;border:0;padding:0;text-align:center;
   background:rgba(237,230,218,.07);-webkit-backdrop-filter:blur(1.5px) saturate(1.2);backdrop-filter:blur(1.5px) saturate(1.2);display:grid;place-items:center;color:var(--bone);
   transform:scale(.82);transition:transform .4s cubic-bezier(.2,.7,.3,1),background .35s,border-color .35s,color .35s}
 .rel .cplay svg{width:10px;height:10px;margin-left:2px;fill:currentColor}
-.rel:hover .cplay,.rel:focus-visible .cplay{opacity:1}
-.rel:hover .cplay i,.rel:focus-visible .cplay i{transform:scale(1);
-  background:rgba(201,153,92,.92);border-color:var(--amber-soft);color:#0a100f}
+.rel:focus-visible .cplay,.rel.is-opening .cplay{opacity:1}
+.rel:focus-visible .cplay i,.rel.is-opening .cplay i{transform:scale(1)}
+.rel:focus-visible .cplay i{background:rgba(201,153,92,.92);border-color:var(--amber-soft);color:#0a100f}
+/* souris : le bouton est doré dès qu'il apparaît ; seules l'opacité et l'échelle bougent (plus de pastille claire qui vire au doré, plus de flou qui « saute ») */
+@media (hover:hover){
+  .rel .cplay{will-change:opacity}
+  .rel .cplay i{background:rgba(201,153,92,.92);border-color:var(--amber-soft);color:#0a100f;
+    -webkit-backdrop-filter:none;backdrop-filter:none;transition:transform .45s cubic-bezier(.2,.7,.3,1);will-change:transform}
+  .rel:hover .cplay{opacity:1}
+  .rel:hover .cplay i{transform:scale(1)}
+}
 @media (hover:none){ .rel .cplay{opacity:1} .rel .cplay i{transform:scale(1)} }
 /* tactile : pas de flou d'arrière-plan sur chaque pochette, pas de fondu d'image pendant le défilement, chaque pochette sur sa propre couche → défilement fluide, sans image fantôme */
 @media (hover:none){
@@ -528,10 +536,9 @@ button.rel{appearance:none;background:none;border:0;padding:0;text-align:center;
 .play .ico-pause{display:none}
 .play[aria-pressed="true"] .ico-play{display:none}
 .play[aria-pressed="true"] .ico-pause{display:block}
-.wave{flex:1 1 40px;min-width:0;width:100%;height:36px;display:block;cursor:pointer;touch-action:pan-y;-webkit-user-select:none;user-select:none;
+.wave{flex:1 1 40px;min-width:0;width:100%;height:36px;display:block;cursor:pointer;touch-action:none;
   outline:none;-webkit-tap-highlight-color:transparent}
 .wave:focus,.wave:focus-visible,.unr .play:focus{outline:none}
-.unr .wave{touch-action:pan-y}   /* le glisser horizontal est pour la lecture ; le défilement vertical de la page reste libre (plus forte que la règle [role="slider"] plus bas) */
 .unr .play{-webkit-tap-highlight-color:transparent}
 .wave rect{transition:fill .12s linear}
 .time{flex:0 0 auto;min-width:66px;text-align:right;font-size:10px;letter-spacing:.06em;
@@ -644,8 +651,13 @@ button.rel{appearance:none;background:none;border:0;padding:0;text-align:center;
 .faq-i::before,.faq-i::after{content:"";position:absolute;left:0;top:50%;width:14px;height:1px;background:currentColor;
   transition:transform .5s cubic-bezier(.2,.7,.3,1)}
 .faq-i::after{transform:rotate(90deg)}
-.faq-q:hover,.faq-item[data-open="true"] .faq-q{color:var(--amber-soft)}
-.faq-q:hover .faq-i,.faq-item[data-open="true"] .faq-i{color:var(--amber-soft)}
+.faq-item[data-open="true"] .faq-q{color:var(--amber-soft)}
+.faq-item[data-open="true"] .faq-i{color:var(--amber-soft)}
+/* doré au survol seulement avec une souris : au doigt, effleurer une question ne la dore plus (seule la question ouverte est dorée) */
+@media (hover:hover){
+  .faq-q:hover{color:var(--amber-soft)}
+  .faq-q:hover .faq-i{color:var(--amber-soft)}
+}
 .faq-item[data-open="true"] .faq-i::after{transform:rotate(0deg)}
 .faq-a{display:grid;grid-template-rows:0fr;transition:grid-template-rows .55s cubic-bezier(.2,.7,.3,1)}
 .faq-a>div{overflow:hidden;min-height:0}
@@ -1310,10 +1322,19 @@ a[x-apple-data-detectors],a[x-apple-data-detectors]:hover{color:inherit!importan
     }
     function open(i){
       var ex=document.getElementById('au'); if(ex && !ex.paused) ex.pause();
-      load(i,true);
-      box.hidden=false;
-      requestAnimationFrame(function(){ box.setAttribute('data-open','true'); });
-      document.body.style.overflow='hidden'; btn.focus();
+      load(i,true);                                    /* le son démarre dans le geste du doigt */
+      /* la flèche de la pochette touchée reste affichée tant que la pochette du lecteur n'est pas prête : on n'ouvre le lecteur qu'une fois l'image décodée */
+      var tap=last, shown=false;
+      if(tap) tap.classList.add('is-opening');
+      function show(){
+        if(shown) return; shown=true;
+        box.hidden=false;
+        requestAnimationFrame(function(){ box.setAttribute('data-open','true'); });
+        document.body.style.overflow='hidden'; btn.focus();
+        if(tap) setTimeout(function(){ tap.classList.remove('is-opening'); }, 520);
+      }
+      try{ (art.decode ? art.decode() : Promise.resolve()).then(show, show); }catch(_){ show(); }
+      setTimeout(show, 1200);                          /* sécurité : jamais bloqué */
     }
     function shut(){
       au.pause(); box.setAttribute('data-open','false');
@@ -2020,26 +2041,7 @@ a[x-apple-data-detectors],a[x-apple-data-detectors]:hover{color:inherit!importan
         var row={el:el, wave:wave, btn:el.querySelector('.play'), time:el.querySelector('.time'),
                  bars:drawWave(wave, T()[i].w||[])};
         row.btn.addEventListener('click', function(){ select(i,true); });
-        /* un appui place la lecture à cet endroit ; en glissant (doigt ou souris) on avance / recule en direct dans le morceau */
-        (function(){
-          var drag=false;
-          function frac(e){ var b=wave.getBoundingClientRect(); return Math.min(.995, Math.max(0, (e.clientX-b.left)/b.width)); }
-          wave.addEventListener('pointerdown', function(e){
-            if(e.pointerType==='mouse' && e.button!==0) return;
-            drag=true;
-            try{ wave.setPointerCapture(e.pointerId); }catch(_){}
-            seek(row,i,e);
-          });
-          wave.addEventListener('pointermove', function(e){
-            if(!drag || i!==cur || !au.src) return;
-            var d=durOf(i); try{ au.currentTime=Math.min(d-0.05, frac(e)*d); }catch(_){}
-            paint();
-          });
-          function stop(e){ if(!drag) return; drag=false; try{ wave.releasePointerCapture(e.pointerId); }catch(_){} paint(); }
-          wave.addEventListener('pointerup', stop);
-          wave.addEventListener('pointercancel', stop);
-          wave.addEventListener('lostpointercapture', function(){ drag=false; });
-        })();
+        wave.addEventListener('click', function(e){ seek(row,i,e); });
         wave.addEventListener('keydown', function(e){
           if(e.key==='ArrowRight'||e.key==='ArrowLeft'){
             e.preventDefault();
